@@ -137,3 +137,24 @@ export function stopMusic() {
   musicTimer = null;
   if (musicFade) { musicFade.gain.cancelScheduledValues(ctx.currentTime); musicFade.gain.setTargetAtTime(0, ctx.currentTime, 0.02); }
 }
+
+// ---------- the voiceover (the browser's own speech voice) ----------
+export const isMuted = () => muted;
+let voices = [];
+function loadVoices() { try { voices = window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch { voices = []; } }
+if (window.speechSynthesis) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+export const canSpeak = () => !!window.speechSynthesis;
+export function speak(text, volume) {
+  if (!window.speechSynthesis || muted || volume <= 0) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const en = voices.find((v) => /en[-_](GB|NG|US)/i.test(v.lang)) || voices.find((v) => /^en/i.test(v.lang));
+    if (en) u.voice = en;
+    u.rate = 1.05;
+    u.pitch = 1.1;
+    u.volume = Math.max(0, Math.min(1, volume));
+    speechSynthesis.speak(u);
+  } catch { /* speech not available: the caption still shows */ }
+}
+export function stopSpeech() { try { window.speechSynthesis && speechSynthesis.cancel(); } catch {} }

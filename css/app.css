@@ -168,7 +168,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 800; margin: 0; line-heig
 .tool.small { width: 34px; padding: 8px 0; }
 .zoom-lbl { font-size: .75rem; color: #94a3b8; font-weight: 800; }
 .tl-scroll { overflow-x: auto; overflow-y: hidden; border-radius: 10px; background: #071533; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
-.tl { position: relative; height: 160px; min-width: 100%; }
+.tl { position: relative; height: 192px; min-width: 100%; }
 .ruler { position: absolute; left: 0; right: 0; top: 0; height: 22px; border-bottom: 1px solid rgba(255,255,255,.15); cursor: ew-resize; touch-action: none; }
 .ruler i { position: absolute; top: 12px; width: 1px; height: 10px; background: rgba(255,255,255,.35); }
 .ruler i.major { top: 4px; height: 18px; background: rgba(255,255,255,.6); }
@@ -244,7 +244,8 @@ h1, h2, h3 { font-family: var(--display); font-weight: 800; margin: 0; line-heig
 .row-bg { position: absolute; left: 0; right: 0; border-radius: 6px; }
 .row-bg.v { top: 28px; height: 50px; background: rgba(255,255,255,.03); }
 .row-bg.f { top: 84px; height: 32px; background: repeating-linear-gradient(90deg, rgba(79,195,247,.06) 0 2px, transparent 2px 40px); border: 1px dashed rgba(79,195,247,.25); }
-.row-bg.m { top: 122px; height: 32px; background: rgba(46,194,126,.05); }
+.row-bg.o { top: 122px; height: 26px; background: rgba(255,111,168,.06); }
+.row-bg.m { top: 154px; height: 32px; background: rgba(46,194,126,.05); }
 .row-name { position: sticky; left: 4px; display: inline-block; font-size: .58rem; font-weight: 800; letter-spacing: .1em; color: #94a3b8; padding: 2px 6px; background: rgba(7,21,51,.85); border-radius: 4px; margin-top: 2px; z-index: 2; pointer-events: none; }
 .vshot { position: absolute; top: 28px; height: 50px; border-radius: 6px; overflow: hidden; border: 2px solid rgba(255,255,255,.18); background: #1e293b; }
 .vshot canvas { position: absolute; left: 0; top: 0; height: 100%; pointer-events: none; }
@@ -257,7 +258,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 800; margin: 0; line-heig
 .fxb.dragging { opacity: .85; cursor: grabbing; }
 .fxb.good { background: linear-gradient(90deg, #148a5b, #2ec27e); }
 .fxb.bad { background: linear-gradient(90deg, #a3122a, #ef3b4f); }
-.mblock { position: absolute; top: 122px; height: 32px; border-radius: 6px; background: linear-gradient(180deg, #2ec27e, #148a5b); border: 1px solid rgba(255,255,255,.35); overflow: hidden; touch-action: none; }
+.mblock { position: absolute; top: 154px; height: 32px; border-radius: 6px; background: linear-gradient(180deg, #2ec27e, #148a5b); border: 1px solid rgba(255,255,255,.35); overflow: hidden; touch-action: none; }
 .mblock svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .mblock .lbl { position: absolute; left: 78px; top: 50%; transform: translateY(-50%); font-size: .64rem; font-weight: 800; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
 .mblock .mh { position: absolute; right: 0; top: 0; bottom: 0; width: 16px; background: var(--gold); cursor: ew-resize; }
@@ -291,11 +292,12 @@ h1, h2, h3 { font-family: var(--display); font-weight: 800; margin: 0; line-heig
 .sync-list li.ok { border-left: 3px solid var(--green); }
 .sync-list li.no { border-left: 3px solid #64748b; color: #cbd5e1; }
 @media (orientation: landscape) and (max-height: 520px) {
-  .tl { height: 128px; }
+  .tl { height: 154px; }
   .row-bg.v, .vshot { top: 24px; height: 38px; }
   .marker { top: 46px; width: 18px; height: 18px; }
   .row-bg.f, .fxb { top: 66px; height: 28px; }
-  .row-bg.m, .mblock { top: 98px; height: 28px; }
+  .row-bg.o, .vblock { top: 98px; height: 22px; }
+  .row-bg.m, .mblock { top: 124px; height: 28px; }
   .lib-item { padding: 2px 6px 2px 2px; font-size: .8rem; }
   .listen { width: 26px; height: 26px; }
   .eq { height: 90px; }
@@ -323,7 +325,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 800; margin: 0; line-heig
   #game { gap: 5px; }
   .work { grid-template-columns: 1fr 230px; gap: 6px; }
   .timer { width: 40px; height: 40px; }
-  .tl { height: 128px; }
+  .tl { height: 154px; }
   .track { top: 26px; height: 62px; }
   .clip, .gap, .mark { height: 62px; }
   .ruler { height: 20px; }
@@ -341,3 +343,28 @@ h1, h2, h3 { font-family: var(--display); font-weight: 800; margin: 0; line-heig
 }
 @media (max-width: 520px) { .tool span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .reel, .tap-dot, .mark.hint { animation: none; } }
+
+/* voiceover, library drag, fade choices */
+.vblock { position: absolute; top: 122px; height: 26px; border-radius: 6px; background: linear-gradient(90deg, #c2185b, #ff6fa8); border: 1px solid rgba(255,255,255,.35); display: flex; align-items: center; padding: 0 6px; overflow: hidden; z-index: 3; pointer-events: none; }
+.vblock span { font-size: .62rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tips { margin: 4px 0 8px; padding-left: 18px; font-size: .84rem; }
+.tips li { margin: 3px 0; }
+.lib-title { margin: 6px 0 2px; font-weight: 800; font-size: .86rem; }
+.lib-title small { font-weight: 700; color: #94a3b8; }
+.lib-item { touch-action: none; cursor: grab; }
+.fxb.drag-ghost { position: fixed; top: 0; z-index: 80; pointer-events: none; height: 32px; width: auto; padding: 0 10px; transform: rotate(-2deg); box-shadow: 0 10px 24px rgba(0,0,0,.5); }
+.tl.drop-ok .row-bg.f { border-color: var(--gold); background: rgba(246,196,83,.12); }
+.fade-q { margin: 10px 0 4px; font-weight: 800; font-size: .88rem; }
+.fade-chips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.fade-chips .chip { justify-content: center; }
+.fade-chips .chip small { opacity: .7; font-weight: 700; margin-left: 2px; }
+.trim-note { background: rgba(239,59,79,.15); border: 2px solid rgba(239,59,79,.5); border-radius: 10px; padding: 6px 10px; font-size: .82rem; font-weight: 700; margin: 4px 0; }
+.trim-note.ok { background: rgba(46,194,126,.15); border-color: rgba(46,194,126,.5); }
+.status-line { margin: -4px 0 12px; font-weight: 800; font-size: .84rem; color: var(--muted-ink); text-align: center; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .row-bg.o, .vblock { top: 98px; height: 22px; }
+  .row-bg.m, .mblock { top: 124px; height: 28px; }
+  .tips { font-size: .74rem; margin: 2px 0 4px; }
+  .fade-q { margin: 6px 0 3px; font-size: .8rem; }
+  .fade-chips .chip { padding: 4px 6px; }
+}

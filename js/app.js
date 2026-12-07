@@ -156,7 +156,8 @@ function startGame() {
   const pick = PARAMS.has("v") ? Number(PARAMS.get("v")) % films.length : Math.floor(Math.random() * films.length);
   S.film = buildFilm(films[pick]);
   S.library = shuffle([...new Set(S.film.events.map((e) => e.fx)), ...B().decoys]);
-  S.blocks = [];
+  S.blocks = messyStart();
+  S.startBlocks = S.blocks.slice();
   S.history = [];
   S.selected = null;
   S.libSel = null;
@@ -164,7 +165,9 @@ function startGame() {
   S.zoom = 1;
   S.music = B().mix.start.music;
   S.fxVol = B().mix.start.fx;
-  S.touched = { music: false, fx: false };
+  S.voiceVol = B().mix.start.voice;
+  S.touched = { music: false, fx: false, voice: false };
+  S.voice = { t: Math.round((S.film.shots[S.film.shots.length - 2].start + 0.4) * 100) / 100, dur: 2.4, text: "Here comes our Quizmas champion!" };
   S.fadeIn = 0;
   S.fadeOut = 0;
   S.musicMax = S.musicEnd = S.film.dur + (B().fade.trimMusic ? 2.5 : 0);
@@ -174,6 +177,28 @@ function startGame() {
   $("bandTag").innerHTML = `${S.grade.label} · ${S.band.name} <span class="band-stars">${"★".repeat(S.band.stars)}</span>`;
   show("game");
   setTimeout(() => { fitTimeline(); stage1(); }, 80);
+}
+
+// The timeline starts messy: every sound is on it, but at the wrong time.
+// Some bands also hide one sound in the library and add wrong sounds that must be deleted.
+function messyStart() {
+  const set = B(), ev = S.film.events, dur = S.film.dur;
+  const minOff = Math.max(0.45, set.tolZero * 0.75), maxOff = minOff + 0.8;
+  const missing = new Set(shuffle(ev.map((_, i) => i)).slice(0, set.start.missing));
+  S.missing = [...missing].map((i) => ev[i].fx);
+  const blocks = [];
+  ev.forEach((e, i) => {
+    if (missing.has(i)) return;
+    let off = (Math.random() < 0.5 ? -1 : 1) * (minOff + Math.random() * (maxOff - minOff));
+    let t = e.t + off;
+    if (t < 0.05 || t > dur - 0.4) t = e.t - off;
+    t = Math.max(0.05, Math.min(dur - 0.4, t));
+    blocks.push({ id: "b" + nextId++, fx: e.fx, t: Math.round(t * 100) / 100 });
+  });
+  shuffle(set.decoys.slice()).slice(0, set.start.extra).forEach((fx, i) => {
+    blocks.push({ id: "b" + nextId++, fx, t: Math.round((0.6 + ((i + 1) * dur) / (set.start.extra + 2)) * 100) / 100 });
+  });
+  return blocks;
 }
 
 // ---------------------------------------------------------------- timeline drawing
@@ -239,8 +264,10 @@ function drawDynamic() {
   for (const b of S.blocks) {
     const f = FX[b.fx];
     const st = B().markers && S.stage === 1 ? blockStatus(b) : "";
-    h += `<div class="fxb ${S.selected === b.id ? "sel" : ""} ${st}" data-id="${b.id}" style="left:${b.t * p}px;width:${Math.max(24, f.dur * p)}px"><i class="wave"></i><span>${f.icon}</span>${f.dur * p > 60 ? `<span>${f.name}</span>` : ""}</div>`;
+    h += `<div class="fxb ${S.selected === b.id ? "sel" : ""} ${st}" data-id="${b.id}" style="left:${b.t * p}px;width:${Math.max(24, Math.min(f.dur, 0.9) * p)}px"><i class="wave"></i><span>${f.icon}</span>${Math.min(f.dur, 0.9) * p > 70 ? `<span>${f.name}</span>` : ""}</div>`;
   }
+  // voiceover
+  h += `<div class="vblock" style="left:${S.voice.t * p}px;width:${S.voice.dur * p}px;${S.stage === 1 ? "opacity:.35" : ""}"><span>🎙 “${S.voice.text}”</span></div>`;
   // music
   const mw = S.musicEnd * p;
   const fi = S.fadeIn * p, fo = S.fadeOut * p;
@@ -280,6 +307,14 @@ function drawPreview() {
     return;
   }
   drawFilm(pv, S.film, S.T);
+  if (S.stage >= 2 && S.T >= S.voice.t && S.T < S.voice.t + S.voice.dur) {
+    pv.fillStyle = "rgba(6,26,58,.78)";
+    pv.fillRect(60, VH - 62, VW - 120, 44);
+    pv.fillStyle = "#fff";
+    pv.font = "800 22px 'Baloo 2', sans-serif";
+    pv.textAlign = "center";
+    pv.fillText(`🎙 ${S.voice.text}`, VW / 2, VH - 33);
+  }
 }
 
 // ---------------------------------------------------------------- playback
@@ -302,11 +337,14 @@ function play() {
   if (musicOn()) { mix.setMusicFade(fadeAt(S.T)); mix.startMusicAt(S.T, S.musicEnd); }
   // a sound whose start is just under the playhead still plays when you press play on it
   for (const b of S.blocks) if (b.t <= S.T && S.T - b.t < 0.04) mix.playFx(b.fx);
+  if (musicOn() && S.T > S.voice.t && S.T < S.voice.t + 0.6) mix.speak(S.voice.text, voiceLevel());
   lastTick = performance.now();
   requestAnimationFrame(tick);
 }
+function voiceLevel() { return Math.min(1, mix.gainOf(S.voiceVol) / 1.2); }
 function pause() {
   S.playing = false;
+  mix.stopSpeech();
   $("playBtn").textContent = "▶";
   mix.stopMusic();
 }
@@ -316,6 +354,7 @@ function tick(now) {
   S.T += (now - lastTick) / 1000;
   lastTick = now;
   for (const b of S.blocks) if (b.t > prev && b.t <= S.T) mix.playFx(b.fx);
+  if (musicOn() && S.voice.t > prev && S.voice.t <= S.T) mix.speak(S.voice.text, voiceLevel());
   if (musicOn()) mix.setMusicFade(fadeAt(S.T));
   const end = totalLen();
   if (S.T >= end) {
@@ -423,29 +462,76 @@ async function stage1() {
   await stageCard(1, "Match It", set.words.s1);
   const n = S.film.events.length;
   const refresh = () => {
-    const placed = S.blocks.length;
-    side(`<h3>Sound library</h3>
-      <p>${set.markers ? "Tap a sound, put the playhead on a ⚡, then press <b>＋ Add</b>." : "Tap a sound, find the exact moment with ◀ ▶, then press <b>＋ Add</b>."} Drag a sound on the timeline to fine-tune it.</p>
+    const onTrack = S.blocks.length;
+    const tips = [
+      set.markers ? "Drag each 🔊 sound block so its <b>left edge</b> sits on its ⚡ action." : "Drag each 🔊 sound block so its <b>left edge</b> starts on the exact frame of its action. Use ⏮ ⏭ to step through the film.",
+      set.start.missing ? "One sound is missing: drag it from the library onto the 🔊 row." : "",
+      set.start.extra ? `${set.start.extra > 1 ? "Some sounds don't" : "One sound doesn't"} belong in this film: tap it, then press 🗑.` : "",
+    ].filter(Boolean);
+    side(`<h3>Fix the sound timing</h3>
+      <ul class="tips">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>
+      <p class="lib-title">🎧 Sound library <small>(▶ to listen · drag onto the timeline to add)</small></p>
       <div class="lib">${S.library.map((id) => `<div class="lib-item ${S.libSel === id ? "sel" : ""}" data-fx="${id}" role="button" tabindex="0"><button class="listen" data-listen="${id}" aria-label="Listen to ${FX[id].name}">▶</button><span class="ico">${FX[id].icon}</span><span class="nm">${FX[id].name}</span><span class="n">${S.blocks.filter((b) => b.fx === id).length || ""}</span></div>`).join("")}</div>
-      <p style="font-size:.8rem;margin-top:6px">Sounds on the timeline: <b>${placed}</b> · Actions in the film: <b>${n}</b></p>`,
+      <p style="font-size:.8rem;margin-top:6px">Sounds on the timeline: <b>${onTrack}</b> · Actions in the film: <b>${n}</b></p>`,
       `<button class="btn btn-sky small" id="matchDone">Done matching ›</button>`);
   };
   S.refreshSide = refresh;
   refresh();
   $("sideBody").onclick = (e) => {
     const l = e.target.closest("[data-listen]");
-    if (l) { unlockAll(); mix.setVolumes(0, 80); mix.playFx(l.dataset.listen); return; }
-    const it = e.target.closest(".lib-item");
-    if (!it) return;
-    S.libSel = it.dataset.fx;
-    S.selected = null;
-    unlockAll();
-    mix.setVolumes(0, 80);
-    mix.playFx(S.libSel);
-    refresh();
-    drawDynamic();
+    if (l) { unlockAll(); mix.setVolumes(0, 80); mix.playFx(l.dataset.listen); }
   };
-  $("sideBody").onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("lib-item")) { e.preventDefault(); e.target.click(); } };
+  // library items: drag onto the timeline to add, or tap to choose (then ＋ Add at playhead)
+  $("sideBody").onpointerdown = (e) => {
+    const it = e.target.closest(".lib-item");
+    if (!it || e.target.closest("[data-listen]")) return;
+    e.preventDefault();
+    unlockAll();
+    const fx = it.dataset.fx, sx = e.clientX, sy = e.clientY;
+    let ghost = null, moved = false;
+    const mv = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 7) return;
+      if (!moved) {
+        moved = true;
+        ghost = document.createElement("div");
+        ghost.className = "fxb drag-ghost";
+        ghost.innerHTML = `<span>${FX[fx].icon}</span><span>${FX[fx].name}</span>`;
+        document.body.appendChild(ghost);
+      }
+      ghost.style.left = ev.clientX - 6 + "px";
+      ghost.style.top = ev.clientY - 16 + "px";
+      const r = tl.getBoundingClientRect();
+      const inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+      tl.classList.toggle("drop-ok", inside);
+      if (inside) { S.T = Math.max(0, Math.min(S.film.dur - 0.05, (ev.clientX - 6 - r.left) / pps())); placePlayhead(); }
+    };
+    const up = (ev) => {
+      window.removeEventListener("pointermove", mv);
+      window.removeEventListener("pointerup", up);
+      tl.classList.remove("drop-ok");
+      if (ghost) ghost.remove();
+      if (!moved) {
+        S.libSel = fx;
+        S.selected = null;
+        mix.setVolumes(0, 80);
+        mix.playFx(fx);
+        refresh();
+        drawDynamic();
+        return;
+      }
+      const r = tl.getBoundingClientRect();
+      if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) {
+        S.libSel = fx;
+        S.selected = null;
+        addOrMove();
+        S.libSel = null;
+        refresh();
+      }
+    };
+    window.addEventListener("pointermove", mv);
+    window.addEventListener("pointerup", up);
+  };
+  $("sideBody").onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("lib-item")) { e.preventDefault(); S.libSel = e.target.dataset.fx; S.selected = null; refresh(); drawDynamic(); } };
   let done = false;
   const finish = (why) => {
     if (done) return;
@@ -457,15 +543,16 @@ async function stage1() {
     S.libSel = null;
     S.refreshSide = null;
     $("sideBody").onclick = null;
+    $("sideBody").onpointerdown = null;
     if (why === "time") toast("Time's up! On to the mix.");
     stage2();
   };
   $("sideActions").onclick = (e) => {
     if (e.target.id !== "matchDone") return;
-    if (S.blocks.length < n && !$("matchDone").dataset.sure) {
+    if (S.blocks.length !== n && !$("matchDone").dataset.sure) {
       $("matchDone").dataset.sure = "1";
       $("matchDone").textContent = "Finish anyway ›";
-      toast(`There are ${n} actions but only ${S.blocks.length} sounds. Keep going?`, 2600);
+      toast(S.blocks.length < n ? `There are ${n} actions but only ${S.blocks.length} sounds. Is one missing?` : `There are ${n} actions but ${S.blocks.length} sounds. Does one not belong?`, 2800);
       return;
     }
     finish("done");
@@ -604,41 +691,45 @@ async function stage2() {
     const h = $("helper");
     if (!h) return;
     if (set.mix.helper) {
-      const [mlo, mhi] = set.mix.music, [flo] = set.mix.fx;
-      let face = "😊", msg = "Sounds great! Effects clear, music underneath.";
-      if (S.music > mhi && S.music >= S.fxVol) { face = "🙉"; msg = "The music is drowning out the sound effects!"; }
+      const [mlo, mhi] = set.mix.music, [flo] = set.mix.fx, [vlo] = set.mix.voice;
+      let face = "😊", msg = "Sounds great! Voice and effects clear, music underneath.";
+      if (S.music > mhi && (S.music >= S.fxVol || S.music >= S.voiceVol)) { face = "🙉"; msg = "The music is drowning out the voice and effects!"; }
+      else if (S.voiceVol < vlo) { face = "🗣️"; msg = "We can't hear the presenter. Turn the voice up."; }
       else if (S.fxVol < flo) { face = "🔇"; msg = "The sound effects are too quiet."; }
       else if (S.music > mhi) { face = "😬"; msg = "The music is still a bit loud."; }
       else if (S.music < mlo) { face = "🤔"; msg = "Now the music is too quiet: we can hardly hear it."; }
       h.innerHTML = `<span class="face">${face}</span><span>${msg}</span>`;
     } else {
-      const d = mix.dbOf(S.fxVol) - mix.dbOf(S.music);
-      h.innerHTML = `<span class="face">📊</span><span>Effects are <b>${Number.isFinite(d) ? (d >= 0 ? "+" : "") + d.toFixed(1) : "∞"} dB</b> compared with the music.</span>`;
+      const d1 = mix.dbOf(S.fxVol) - mix.dbOf(S.music), d2 = mix.dbOf(S.voiceVol) - mix.dbOf(S.music);
+      const f = (d) => (Number.isFinite(d) ? (d >= 0 ? "+" : "") + d.toFixed(1) : "∞");
+      h.innerHTML = `<span class="face">📊</span><span>Compared with the music: voice <b>${f(d2)} dB</b>, effects <b>${f(d1)} dB</b>.</span>`;
     }
   };
   const db = (v) => (v <= 0 ? "−∞ dB" : `${mix.dbOf(v).toFixed(1)} dB`);
-  side(`<h3>Mixing desk</h3><p>Press ▶ to hear the film, then move the sliders.</p>
-    <div class="mixer">
-      <div class="ch"><div class="ch-top"><span>🎵 Music</span><b id="mVal"></b></div><input type="range" id="mSlider" min="0" max="100" step="1" value="${S.music}" aria-label="Music volume"><div class="meter"><i id="mMeter"></i></div></div>
-      <div class="ch"><div class="ch-top"><span>🔊 Sound effects</span><b id="fVal"></b></div><input type="range" id="fSlider" min="0" max="100" step="1" value="${S.fxVol}" aria-label="Sound effects volume"><div class="meter"><i id="fMeter"></i></div></div>
-    </div>
-    <div class="helper" id="helper"></div>`,
+  const ch = (key, icon, label, val) => `<div class="ch"><div class="ch-top"><span>${icon} ${label}</span><b id="${key}Val"></b></div><input type="range" id="${key}Slider" min="0" max="100" step="1" value="${val}" aria-label="${label} volume"><div class="meter"><i id="${key}Meter"></i></div></div>`;
+  side(`<h3>Mixing desk</h3><p>The film is playing. Move the sliders until every word and every action is clear.</p>
+    <div class="mixer">${ch("v", "🎙", "Voiceover", S.voiceVol)}${ch("f", "🔊", "Sound effects", S.fxVol)}${ch("m", "🎵", "Music", S.music)}</div>
+    <div class="helper" id="helper"></div>${mix.canSpeak() ? "" : '<p style="font-size:.78rem">(This device can\'t play the voice, so watch for the 🎙 caption.)</p>'}`,
     `<button class="btn btn-sky small" id="mixDone">Done mixing ›</button>`);
   const showVals = () => {
     $("mVal").textContent = set.mix.helper ? `${S.music}%` : db(S.music);
     $("fVal").textContent = set.mix.helper ? `${S.fxVol}%` : db(S.fxVol);
+    $("vVal").textContent = set.mix.helper ? `${S.voiceVol}%` : db(S.voiceVol);
     refreshHelper();
   };
   showVals();
   $("mSlider").addEventListener("input", (e) => { S.music = +e.target.value; S.touched.music = true; mix.setVolumes(S.music, S.fxVol); showVals(); });
   $("fSlider").addEventListener("input", (e) => { S.fxVol = +e.target.value; S.touched.fx = true; mix.setVolumes(S.music, S.fxVol); showVals(); });
-  // meters bounce while the film plays
+  $("vSlider").addEventListener("input", (e) => { S.voiceVol = +e.target.value; S.touched.voice = true; showVals(); });
+  $("vSlider").addEventListener("change", () => { if (S.playing && S.T >= S.voice.t && S.T < S.voice.t + S.voice.dur) mix.speak(S.voice.text, voiceLevel()); });
   let meterRaf;
   const meters = () => {
     const lv = S.playing ? Math.min(1, mix.level() * 3) : 0;
     const fxHit = S.playing && S.blocks.some((b) => S.T >= b.t && S.T < b.t + FX[b.fx].dur * 0.6);
+    const vHit = S.playing && S.T >= S.voice.t && S.T < S.voice.t + S.voice.dur;
     $("mMeter") && ($("mMeter").style.width = `${S.playing ? Math.min(100, S.music * (0.75 + lv * 0.4)) : 0}%`);
     $("fMeter") && ($("fMeter").style.width = `${fxHit ? Math.min(100, S.fxVol * (0.85 + lv * 0.3)) : 0}%`);
+    $("vMeter") && ($("vMeter").style.width = `${vHit ? Math.min(100, S.voiceVol * (0.8 + Math.random() * 0.25)) : 0}%`);
     meterRaf = requestAnimationFrame(meters);
   };
   meters();
@@ -661,30 +752,32 @@ async function stage2() {
 }
 
 // ---------------------------------------------------------------- STAGE 3: polish it
+const FADE_IN = [[0, "No fade"], [0.3, "Quick"], [1, "Smooth"], [3, "Very slow"]];
+const FADE_OUT = [[0, "No fade"], [0.3, "Quick"], [1.5, "Smooth"], [3, "Very slow"]];
 async function stage3() {
   setStage(3, "Polish It");
   S.T = 0;
   drawStatic();
   const set = B();
   await stageCard(3, "Polish It", set.words.s3);
-  const refresh = () => {
+  const render = () => {
     const trimNote = set.fade.trimMusic
-      ? `<p style="font-size:.82rem">${Math.abs(S.musicEnd - S.film.dur) <= 0.02 ? "✔ The music ends with the film." : `The music ends <b>${(S.musicEnd - S.film.dur).toFixed(2)} s</b> ${S.musicEnd > S.film.dur ? "after" : "before"} the film. Drag the yellow handle on the music to the red line.`}</p>`
+      ? `<div class="trim-note ${Math.abs(S.musicEnd - S.film.dur) <= 0.02 ? "ok" : ""}">${Math.abs(S.musicEnd - S.film.dur) <= 0.02 ? "✔ The music ends with the film." : `✂ The music ends <b>${Math.abs(S.musicEnd - S.film.dur).toFixed(2)} s</b> ${S.musicEnd > S.film.dur ? "after" : "before"} the film. Drag the yellow handle on the 🎵 music to the red line.`}</div>`
       : "";
-    $("sideBody").querySelector("#trimNote") && ($("sideBody").querySelector("#trimNote").innerHTML = trimNote);
+    const chips = (list, cur, kind) => `<div class="chips fade-chips">${list.map(([v, l]) => `<button class="chip ${Math.abs(cur - v) < 0.01 && S.touched[kind] ? "sel" : ""}" data-${kind}="${v}">${l}${v ? ` <small>${v} s</small>` : ""}</button>`).join("")}</div>`;
+    side(`<h3>Music fades</h3><p>A fade makes the music grow from silence at the start, or sink to silence at the end. Choose one for each end of the 🎵 music.</p>
+      ${trimNote}
+      <p class="fade-q">↗ How should the music <b>start</b>?</p>${chips(FADE_IN, S.fadeIn, "fin")}
+      <p class="fade-q">↘ How should the music <b>end</b>?</p>${chips(FADE_OUT, S.fadeOut, "fout")}`,
+      `<button class="btn btn-sky small" id="previewBtn">▶ Preview</button><button class="btn btn-gold small" id="finishBtn">See my score ›</button>`);
   };
-  side(`<h3>Music fades</h3><p>A fade makes the music grow from silence at the start and sink back to silence at the end.</p>
-    <div class="fade-row"><span>↗ Fade in</span><b id="fiVal">${S.fadeIn.toFixed(1)} s</b><input type="range" id="fiSlider" min="0" max="3" step="0.1" value="${S.fadeIn}" aria-label="Fade in length"></div>
-    <div class="fade-row"><span>↘ Fade out</span><b id="foVal">${S.fadeOut.toFixed(1)} s</b><input type="range" id="foSlider" min="0" max="3" step="0.1" value="${S.fadeOut}" aria-label="Fade out length"></div>
-    <div id="trimNote"></div>`,
-    `<button class="btn btn-sky small" id="previewBtn">▶ Preview</button><button class="btn btn-gold small" id="finishBtn">See my score ›</button>`);
-  S.refreshSide = refresh;
-  refresh();
-  $("fiSlider").addEventListener("input", (e) => { S.fadeIn = +e.target.value; $("fiVal").textContent = `${S.fadeIn.toFixed(1)} s`; drawDynamic(); });
-  $("foSlider").addEventListener("input", (e) => { S.fadeOut = +e.target.value; $("foVal").textContent = `${S.fadeOut.toFixed(1)} s`; drawDynamic(); });
-  // hear each end of the music when a fade slider is let go
-  $("fiSlider").addEventListener("change", () => { if (S.playing) pause(); S.T = 0; play(); setTimeout(() => { if (S.playing && S.T < 4) pause(); }, 3200); });
-  $("foSlider").addEventListener("change", () => { if (S.playing) pause(); S.T = Math.max(0, S.musicEnd - 3.2); play(); });
+  S.refreshSide = render;
+  render();
+  $("sideBody").onclick = (e) => {
+    const a = e.target.closest("[data-fin]"), b = e.target.closest("[data-fout]");
+    if (a) { S.fadeIn = +a.dataset.fin; S.touched.fin = true; sfx.pop(); render(); drawDynamic(); if (S.playing) pause(); S.T = 0; play(); setTimeout(() => { if (S.playing && S.T < 4) pause(); }, 3400); }
+    if (b) { S.fadeOut = +b.dataset.fout; S.touched.fout = true; sfx.pop(); render(); drawDynamic(); if (S.playing) pause(); S.T = Math.max(0, S.musicEnd - 3.4); play(); }
+  };
   let done = false;
   const finish = (why) => {
     if (done) return;
@@ -693,6 +786,7 @@ async function stage3() {
     if (S.playing) pause();
     if (why !== "time") S.inTime++;
     S.refreshSide = null;
+    $("sideBody").onclick = null;
     finalPreview();
   };
   $("sideActions").onclick = (e) => {
@@ -720,10 +814,10 @@ async function finishGame() {
   mix.stopMusic();
   const set = B();
   const sync = SC.scoreSync(S.blocks, S.film.events, set);
-  const bal = SC.scoreBalance(S.music, S.fxVol, set);
+  const bal = SC.scoreBalance(S.music, S.fxVol, S.voiceVol, set);
   const fade = SC.scoreFade(S.fadeIn, S.fadeOut, S.musicEnd, S.film.dur, set);
   const placedShare = sync.placed / S.film.events.length;
-  const completion = SC.scoreCompletion(placedShare, S.touched.music && S.touched.fx, Math.min(3, S.inTime));
+  const completion = SC.scoreCompletion(placedShare, S.touched.music && S.touched.fx && S.touched.voice, Math.min(3, S.inTime));
   const score = Math.round(sync.score + bal.score + fade.score + completion);
   const fb = SC.feedback({ sync: sync.score / 50, balance: bal.score / 25, fade: fade.score / 15, completion: completion / 10 });
   const seconds = Math.round((performance.now() - S.startedAt) / 1000);
@@ -737,7 +831,7 @@ async function finishGame() {
     attempt: S.attempt, official: S.official,
     score, maxScore: 100, level: SC.level(score),
     breakdown: `${S.grade.label} (${S.band.name}) · Sync ${sync.score}/50 · Balance ${bal.score}/25 · Fades ${fade.score}/15 · Completion ${completion}/10`,
-    progress: `${onTime}/${S.film.events.length} sounds in sync · music ${S.music}% · effects ${S.fxVol}% · fade in ${S.fadeIn.toFixed(1)}s · fade out ${S.fadeOut.toFixed(1)}s`,
+    progress: `${onTime}/${S.film.events.length} sounds in sync · voice ${S.voiceVol}% · effects ${S.fxVol}% · music ${S.music}% · fade in ${S.fadeIn.toFixed(1)}s · fade out ${S.fadeOut.toFixed(1)}s`,
     syncScore: sync.score, balanceScore: bal.score, fadeScore: fade.score, completionScore: completion,
     extraSounds: sync.extras, musicEndGap: Math.round((S.musicEnd - S.film.dur) * 100) / 100,
     totalSeconds: seconds, device: coarse ? (Math.min(screen.width, screen.height) < 700 ? "phone" : "tablet") : "computer",
@@ -747,6 +841,7 @@ async function finishGame() {
   $("attemptTag").textContent = `${S.official ? "OFFICIAL SCORE" : `PRACTICE ROUND ${S.attempt - 1} · NOT COUNTED`} · ${S.grade.label.toUpperCase()} · ${S.band.name.toUpperCase()} LEVEL`;
   $("levelTitle").textContent = S.result.level;
   $("resultsName").textContent = S.player.name;
+  $("statusLine").innerHTML = `🔊 ${onTime}/${S.film.events.length} sounds in sync${sync.extras ? ` · ${sync.extras} extra sound${sync.extras > 1 ? "s" : ""} left in` : ""} · 🎚 voice ${S.voiceVol}% · effects ${S.fxVol}% · music ${S.music}% · 🎵 fades ${S.fadeIn ? S.fadeIn + " s" : "none"} / ${S.fadeOut ? S.fadeOut + " s" : "none"}`;
   $("fbGood").textContent = fb.good;
   $("fbWork").textContent = fb.work;
   const rows = [["Sound sync", sync.score, 50], ["Volume balance", bal.score, 25], ["Fade in / out", fade.score, 15], ["Completion", completion, 10]];

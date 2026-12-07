@@ -26,10 +26,10 @@ function inRange(v, [lo, hi], soft) {
   const d = v < lo ? lo - v : v > hi ? v - hi : 0;
   return clamp01(1 - d / soft);
 }
-export function scoreBalance(music, fx, set) {
-  const m = inRange(music, set.mix.music, 25), f = inRange(fx, set.mix.fx, 25);
-  const k = fx > music ? 1 : 0.4; // effects must be louder than the music
-  return { score: r1(25 * k * (0.5 * m + 0.5 * f)), music: m, fx: f };
+export function scoreBalance(music, fx, voice, set) {
+  const m = inRange(music, set.mix.music, 25), f = inRange(fx, set.mix.fx, 25), v = inRange(voice, set.mix.voice, 25);
+  const k = fx > music && voice > music ? 1 : 0.4; // the voice and effects must be louder than the music
+  return { score: r1(25 * k * ((m + f + v) / 3)), music: m, fx: f, voice: v };
 }
 function fadeScore(v, range) {
   if (v <= 0.05) return 0;
@@ -55,7 +55,7 @@ export function level(score) {
 }
 const FEEDBACK = {
   sync: ["Perfect timing: your sounds hit exactly on the action.", "Line up the START of each sound with the frame where the action happens. Step frame by frame with ◀ ▶ to find it."],
-  balance: ["Great mix: the effects are clear and the music sits nicely underneath.", "Keep the music softer than the sound effects, so viewers hear every action clearly."],
+  balance: ["Great mix: the voice and effects are clear and the music sits nicely underneath.", "Keep the music softer than the voiceover and sound effects, so viewers hear every word and action clearly."],
   fade: ["Smooth fades: the music eases in and out like a real film.", "Add a short fade in at the start and a fade out that finishes exactly when the film ends."],
   completion: ["You finished every step: a complete soundtrack!", "Try to finish each stage before the timer runs out, and give every action a sound."],
 };

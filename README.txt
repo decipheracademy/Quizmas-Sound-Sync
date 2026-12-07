@@ -3,12 +3,14 @@ Quizmas Season 3 · Video Editing Track · Game 2 (with class levels)
 
 WHAT IT IS
 The Quizmas Event Day film has no sound. Students build its soundtrack in three stages:
-  1. Match it   – pick sounds from the library and lay each one on the exact moment of its action
-  2. Balance it – set the Music and Sound-effects volumes so the effects are clear over the music
-  3. Polish it  – fade the music in and out (and, for JSS/SS, trim the music to the end of the film)
+  1. Match it   – the sounds start on the timeline in the wrong places: drag each one onto the moment of its
+                  action. JSS/SS also drag a missing sound in from the library; Basic 4–SS 3 delete sounds that don't belong
+  2. Balance it – set the Voiceover, Sound-effects and Music sliders so the presenter and the effects are clear
+  3. Polish it  – choose a fade-in and a fade-out for the music (and, for JSS/SS, trim the music to the end of the film)
 Then the finished film plays with their soundtrack.
 Score out of 100: Sync 50 · Balance 25 · Fades 15 · Completion 10. Results show a level title, one strength and one tip.
-All sounds and music are made inside the browser, so there are no audio files to download. Students need sound on
+All sounds and music are made inside the browser, so there are no audio files to download. The presenter's
+voiceover uses the device's built-in speech voice and also shows as a caption on the film. Students need sound on
 (headphones are best in a classroom).
 
 CLASS LEVELS (chosen on the entry screen)
