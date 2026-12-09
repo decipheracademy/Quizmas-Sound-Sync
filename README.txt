@@ -29,7 +29,7 @@ PUT IT ONLINE (same as the other Quizmas games)
 
 SCORES
 js/config.js already holds your Google Apps Script link (SHEETS_URL), so scores go to the same Google Sheet as the
-other skill games. The first game for each Quizmas ID is the official score; later rounds are saved as practice.
+other skill games. Every round counts: the scoreboard shows each student's latest score.
 
 STAFF TEST SHORTCUT
   https://<your-site>.netlify.app/?skip=S2   jumps straight into the game as "Test Player" in SS 2
@@ -37,3 +37,14 @@ STAFF TEST SHORTCUT
 
 KEYS (laptop)
 Space play/pause · ← → step · A add/move sound · Delete remove sound · Ctrl+Z undo
+
+SCOREBOARD AND CLASS (version 3)
+- Students type their name and pick their class. There is no Quizmas ID.
+- A student is "name + class", and the scoreboard shows each student's latest score.
+- The results screen has a 🏆 Scoreboard button. It shows every position, with medals and badges.
+- Projector view: open <your game link>/scoreboard/ on the big screen.
+  It goes full screen, shows the top 3 on a podium and refreshes every 30 seconds.
+- Staff dashboard (<your game link>/dashboard/, password from Code.gs) has switches:
+  - hide or show each scoreboard;
+  - reveal each Total (starts on "Results coming soon…").
+- Needs Code.gs version 3 in the score sheet. See the setup guide.

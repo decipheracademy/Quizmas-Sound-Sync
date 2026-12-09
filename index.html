@@ -51,11 +51,9 @@
   <form class="panel entry-panel" id="entryForm" novalidate>
     <p class="badge-top">🎧 SOUND DESIGNER'S PASS</p>
     <h2>Who's on sound?</h2>
-    <p class="muted">Your first game is your official Quizmas score. Turn your sound on!</p>
+    <p class="muted">Type your name and pick your class. Your latest score goes on the scoreboard. Turn your sound on!</p>
     <label for="playerName">Your name</label>
     <input id="playerName" autocomplete="name" maxlength="40" placeholder="e.g. Ada Okafor" required>
-    <label for="quizmasId">Quizmas ID</label>
-    <input id="quizmasId" autocomplete="off" maxlength="20" placeholder="e.g. QZ-1024" required>
     <label id="gradeLabel">Your class</label>
     <div class="grade-picker" id="gradePicker" role="group" aria-labelledby="gradeLabel"></div>
     <p class="band-note" id="bandNote" aria-live="polite"></p>
@@ -121,7 +119,7 @@
 <section id="results" class="screen">
   <div class="results-wrap">
     <div class="panel results-panel">
-      <p class="attempt-tag" id="attemptTag">OFFICIAL SCORE</p>
+      <p class="attempt-tag" id="attemptTag">ROUND 1</p>
       <div class="trophy" aria-hidden="true">🎧</div>
       <h2 id="levelTitle">Pro Sound Designer</h2>
       <p class="who" id="resultsName"></p>
@@ -132,7 +130,8 @@
       <div class="fb tip"><b>➜ Try this next time</b><p id="fbWork"></p></div>
       <p class="save-status" id="saveStatus"></p>
       <div class="results-actions">
-        <button class="btn btn-gold" id="againBtn">Play again (practice)</button>
+        <button class="btn btn-sky" id="boardBtn">🏆 Scoreboard</button>
+        <button class="btn btn-gold" id="againBtn">Play again</button>
       </div>
     </div>
   </div>

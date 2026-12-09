@@ -4,6 +4,7 @@ import * as ui from "./audio.js";
 import * as mix from "./mix.js";
 import { burst, confetti } from "./fx.js";
 import { attemptsSoFar, registerAttempt, saveResult, flush, normaliseId } from "./storage.js";
+import { openScoreboard } from "./scoreboard.js";
 import { renderGradePicker, bandOf, timeFactor, gradeById } from "./grades.js";
 import { SETTINGS } from "./bands.js";
 import { VW, VH, SHOT_LEN, buildFilm, drawFilm, thumb } from "./shots.js";
@@ -125,21 +126,14 @@ function setupEntry() {
     $("bandNote").innerHTML = `${g.label}: <span class="band-stars">${"★".repeat(S.band.stars)}${"☆".repeat(4 - S.band.stars)}</span> ${S.band.name} level`;
     sfx.pop();
   });
-  $("quizmasId").addEventListener("input", () => { note.textContent = ""; $("entryBtn").textContent = "Continue"; });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const name = $("playerName").value.trim().replace(/\s+/g, " ");
-    const id = normaliseId($("quizmasId").value);
     if (name.length < 2) { err.textContent = "Please enter your name."; sfx.wrong(); return; }
-    if (!/^[A-Z0-9-]{3,20}$/.test(id)) { err.textContent = "Please enter your Quizmas ID (letters, numbers and dashes)."; sfx.wrong(); return; }
     if (!S.grade) { err.textContent = "Please choose your class."; sfx.wrong(); return; }
     err.textContent = "";
-    if (attemptsSoFar(id) > 0 && !note.textContent) {
-      note.textContent = "You've already played this game, so this round is practice. Your first score stays as your official score.";
-      $("entryBtn").textContent = "Play a practice round";
-      return;
-    }
-    S.player = { name, id };
+    note.textContent = "";
+    S.player = { name, id: `${name}|${S.grade.id}` };
     sfx.pop();
     unlockAll();
     startGame();
@@ -825,7 +819,7 @@ async function finishGame() {
   const onTime = sync.per.filter((p) => p.score >= 0.99).length;
   S.result = {
     timestamp: new Date().toISOString(),
-    name: S.player.name, quizmasId: S.player.id,
+    name: S.player.name,
     grade: S.grade.label, gradeNumber: S.grade.n, band: S.band.name,
     game: CFG.GAME_ID, gameName: CFG.GAME_NAME,
     attempt: S.attempt, official: S.official,
@@ -838,7 +832,7 @@ async function finishGame() {
     strength: fb.good, improve: fb.work,
   };
   show("results");
-  $("attemptTag").textContent = `${S.official ? "OFFICIAL SCORE" : `PRACTICE ROUND ${S.attempt - 1} · NOT COUNTED`} · ${S.grade.label.toUpperCase()} · ${S.band.name.toUpperCase()} LEVEL`;
+  $("attemptTag").textContent = `ROUND ${S.attempt} · ${S.grade.label.toUpperCase()} · ${S.band.name.toUpperCase()} LEVEL`;
   $("levelTitle").textContent = S.result.level;
   $("resultsName").textContent = S.player.name;
   $("statusLine").innerHTML = `🔊 ${onTime}/${S.film.events.length} sounds in sync${sync.extras ? ` · ${sync.extras} extra sound${sync.extras > 1 ? "s" : ""} left in` : ""} · 🎚 voice ${S.voiceVol}% · effects ${S.fxVol}% · music ${S.music}% · 🎵 fades ${S.fadeIn ? S.fadeIn + " s" : "none"} / ${S.fadeOut ? S.fadeOut + " s" : "none"}`;
@@ -856,7 +850,7 @@ async function finishGame() {
   $("saveStatus").textContent = "Saving your score…";
   const st = await saveResult(S.result);
   $("saveStatus").classList.toggle("ok", st === "sent");
-  $("saveStatus").textContent = st === "sent" ? (S.official ? "✓ Official score saved to Quizmas." : "✓ Practice round saved (your official score doesn't change).") : st === "queued" ? "✓ Score saved on this device. It will be sent to Quizmas automatically." : "✓ Saved on this device. It will upload when you're back online.";
+  $("saveStatus").textContent = st === "sent" ? "✓ Score saved! Tap 🏆 Scoreboard to see your position." : st === "queued" ? "✓ Score saved on this device. It will be sent to Quizmas automatically." : "✓ Saved on this device. It will upload when you're back online.";
 }
 
 // ---------------------------------------------------------------- boot
@@ -864,10 +858,9 @@ function boot() {
   startSnow($("snow"));
   setupEntry();
   $("startBtn").addEventListener("click", () => { unlockAll(); sfx.pop(); show("entry"); setTimeout(() => $("playerName").focus(), 450); });
+  $("boardBtn").addEventListener("click", () => { sfx.pop(); openScoreboard({ name: S.player && S.player.name, grade: S.grade, game: CFG.GAME_ID }); });
   $("againBtn").addEventListener("click", () => {
     sfx.pop();
-    $("entryBtn").textContent = "Play a practice round";
-    $("attemptNote").textContent = "This round is practice. Your first score stays as your official score.";
     show("entry");
   });
   $("muteBtn").addEventListener("click", () => {

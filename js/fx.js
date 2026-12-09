@@ -122,7 +122,7 @@ export async function makeBadge({ name, id, score, level, gameName, date, offici
   g.fillText(name, S / 2, 880);
   g.fillStyle = "rgba(255,255,255,.7)";
   g.font = "700 28px Nunito, sans-serif";
-  g.fillText(`Quizmas ID ${id} · ${date}${official ? "" : " · Practice round"}`, S / 2, 935);
+  g.fillText(`${id} · ${date}`, S / 2, 935);
 
   return new Promise((res) => cv.toBlob((b) => res(b), "image/png"));
 }
